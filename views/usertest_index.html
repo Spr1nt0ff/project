@@ -1,0 +1,225 @@
+<style>
+    :root {
+        --bg: #2e3440;
+        --fg: #d8dee9;
+        --accent: #88c0d0;
+        --err: #bf616a;
+        --ok: #a3be8c;
+    }
+
+    body {
+        background-color: #1a1c23;
+        color: var(--fg);
+        font-family: 'Consolas', monospace;
+    }
+
+    .debug-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    .node-header {
+        border-bottom: 1px solid #4c566a;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+    }
+
+    .test-bench {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+
+    .test-unit {
+        background: var(--bg);
+        border: 1px solid #434c5e;
+        padding: 15px;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: all 0.1s ease-in-out;
+    }
+
+    .test-unit:hover {
+        border-color: var(--accent);
+        background: #3b4252;
+    }
+
+    .unit-id {
+        color: #ebcb8b;
+        font-size: 0.75rem;
+        display: block;
+        margin-bottom: 4px;
+    }
+
+    .unit-title {
+        font-weight: bold;
+        font-size: 0.9rem;
+        color: #eceff4;
+    }
+
+    .stdout-wrap {
+        background: #000;
+        border-radius: 4px;
+        border: 1px solid #3b4252;
+    }
+
+    .stdout-head {
+        background: #3b4252;
+        color: #d8dee9;
+        padding: 5px 15px;
+        font-size: 0.8rem;
+        display: flex;
+        justify-content: space-between;
+    }
+
+    #stdout-stream {
+        padding: 15px;
+        height: 400px;
+        overflow-y: auto;
+        font-size: 12.5px;
+        line-height: 1.6;
+        color: #8fbcbb;
+    }
+
+    .log-block {
+        margin-bottom: 15px;
+        border-bottom: 1px solid #2e3440;
+        padding-bottom: 10px;
+    }
+
+    .json-out {
+        color: var(--fg);
+    }
+
+    .status-err {
+        color: var(--err);
+        font-weight: bold;
+    }
+
+    .status-ok {
+        color: var(--ok);
+        font-weight: bold;
+    }
+
+    .ts {
+        color: #616e88;
+        margin-right: 8px;
+    }
+
+    .jwt-header-info {
+        background: #3b4252;
+        color: #ebcb8b;
+        padding: 10px;
+        border-radius: 4px;
+        margin: 10px 0;
+        border-left: 4px solid #88c0d0;
+    }
+</style>
+
+<div class="debug-container">
+    <div class="node-header">
+        <h2>User API</h2>
+        <small style="color: #616e88;">Endpoint: /uk-UA/user?htctrl=1</small>
+    </div>
+
+    <div class="test-bench">
+        <div class="test-unit" onclick="exec('NO_HEADER', {})">
+            <span class="unit-id">TEST_401_MISSING</span>
+            <span class="unit-title">Missing Auth Header</span>
+        </div>
+
+        <div class="test-unit" onclick="exec('WRONG_SCHEME', {'Authorization': 'Bearer dXNlcjpwYXNz'})">
+            <span class="unit-id">TEST_401_SCHEME</span>
+            <span class="unit-title">Scheme: Bearer (invalid)</span>
+        </div>
+
+        <div class="test-unit" onclick="exec('TOO_SHORT', {'Authorization': 'Basic YQ=='})">
+            <span class="unit-id">TEST_400_LEN</span>
+            <span class="unit-title">Short credentials (< 7)</span>
+        </div>
+
+        <div class="test-unit" onclick="exec('BAD_B64', {'Authorization': 'Basic dGVzd$pwYXNz'})">
+            <span class="unit-id">TEST_400_CHARS</span>
+            <span class="unit-title">Invalid Base64 Symbols</span>
+        </div>
+
+        <div class="test-unit" onclick="exec('MISSING_COLON', {'Authorization': 'Basic YWRtaW4xMjM='})">
+            <span class="unit-id">TEST_400_FORMAT</span>
+            <span class="unit-title">Missing ':' Separator</span>
+        </div>
+
+        <div class="test-unit" style="border-left: 4px solid var(--ok);"
+            onclick="exec('VALID_LOGIN', {'Authorization': 'Basic dXNlcjE6cGFzczE='})">
+            <span class="unit-id">TEST_200_OK</span>
+            <span class="unit-title">Valid Credentials (JWT)</span>
+        </div>
+    </div>
+
+    <div class="stdout-wrap">
+        <div class="stdout-head">
+            <span>TERMINAL: usertest</span>
+            <span id="sys-status">TEST</span>
+        </div>
+        <div id="stdout-stream">
+            <span class="ts">[INFO]</span> ...
+        </div>
+    </div>
+</div>
+
+<script>
+    async function exec(label, headers) {
+        const stream = document.getElementById('stdout-stream');
+        const status = document.getElementById('sys-status');
+        const now = () => new Date().toLocaleTimeString();
+
+        status.innerText = "BUSY";
+        status.style.color = "#ebcb8b";
+
+        try {
+            // Запит до API через Front Controller
+            const r = await fetch('/uk-UA/user?htctrl=1', { method: 'GET', headers: headers });
+            const data = await r.json();
+            const isOk = r.status === 200;
+
+            let jwtHeaderHtml = "";
+
+            // ВИКОНАННЯ Д.З.: Виведення заголовка токена
+            // Перевіряємо статус та наявність крапок (ознака JWT)
+            if (isOk && data.data && typeof data.data === 'string' && data.data.includes('.')) {
+                try {
+                    // Використовуємо Base64, який вже є в site.js
+                    const header = Base64.jwtDecodeHeader(data.data);
+
+                    jwtHeaderHtml = `
+                        <div class="jwt-header-info">
+                            <b>[JWT DECODED HEADER]</b>
+                            <pre>${JSON.stringify(header, null, 4)}</pre>
+                        </div>
+                    `;
+                } catch (decodeErr) {
+                    console.warn("Помилка декодування заголовка:", decodeErr);
+                }
+            }
+
+            const logHTML = `
+                <div class="log-block">
+                    <span class="ts">[${now()}]</span> <b>EXEC: ${label}</b><br>
+                    > HTTP: <span class="${isOk ? 'status-ok' : 'status-err'}">${r.status} ${r.statusText}</span><br>
+                    ${jwtHeaderHtml}
+                    > RAW PAYLOAD:<br>
+                    <pre class="json-out">${JSON.stringify(data, null, 2)}</pre>
+                </div>
+            `;
+
+            stream.innerHTML = logHTML + stream.innerHTML;
+            status.innerText = isOk ? "SUCCESS" : "ERROR";
+            status.style.color = isOk ? "var(--ok)" : "var(--err)";
+
+        } catch (e) {
+            stream.innerHTML = `<div class="log-block status-err">[${now()}] FETCH_FAIL: ${e}</div>` + stream.innerHTML;
+            status.innerText = "NET_FAIL";
+        }
+    }
+</script>

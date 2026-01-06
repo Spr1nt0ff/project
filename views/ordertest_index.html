@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Test API: Order</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background: #f4f4f9;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            margin: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            color: white;
+            border-radius: 6px;
+        }
+
+        .get {
+            background: #28a745;
+        }
+
+        .post {
+            background: #007bff;
+        }
+
+        .put {
+            background: #ffc107;
+            color: black;
+        }
+
+        .patch {
+            background: #6c757d;
+        }
+
+        .delete {
+            background: #dc3545;
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 15px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Test REST API: /order</h1>
+    <p>Buttons marked "(header)" send <code>Custom-Header</code> with value <strong>demo-123</strong>. Buttons without it should trigger the API&apos;s 403 response. Expected REST codes when the header is present: GET 200, POST 201 (with Location), PUT/PATCH 200, DELETE 204.</p>
+
+    <button class="btn get" onclick="send('GET', true)">GET (header)</button>
+    <button class="btn post" onclick="send('POST', true)">POST (header)</button>
+    <button class="btn put" onclick="send('PUT', false)">PUT (no header)</button>
+    <button class="btn patch" onclick="send('PATCH', false)">PATCH (no header)</button>
+    <button class="btn delete" onclick="send('DELETE', true)">DELETE (header)</button>
+
+    <h2>API response:</h2>
+    <div id="result" class="result">Click a button to send a request...</div>
+
+    <script>
+        const ORDER_URL = "/uk-UA/order?htctrl=1";
+        const CUSTOM_HEADER_NAME = "Custom-Header";
+        const CUSTOM_HEADER_VALUE = "demo-123";
+
+        async function send(method, includeHeader) {
+            const headers = includeHeader ? { [CUSTOM_HEADER_NAME]: CUSTOM_HEADER_VALUE } : {};
+            const opts = { method, headers };
+
+            if (method !== 'GET' && method !== 'DELETE') {
+                headers["Content-Type"] = "application/json";
+                opts.body = JSON.stringify({ test: true });
+            }
+
+            const response = await fetch(ORDER_URL, opts);
+            const text = await response.text();
+            const location = response.headers.get("Location");
+            const headerInfo = includeHeader
+                ? `${CUSTOM_HEADER_NAME}: ${CUSTOM_HEADER_VALUE}`
+                : "no custom header";
+            const body = text || "<empty body>";
+            const locationInfo = location ? `Location: ${location}\n` : "";
+            document.getElementById("result").textContent =
+                `Method: ${method} (${headerInfo})\nStatus: ${response.status} ${response.statusText}\n${locationInfo}\n${body}`;
+        }
+    </script>
+</body>
+
+</html>
